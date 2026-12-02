@@ -1,0 +1,5 @@
+{
+  "enabled": true,
+  "maxPerDay": 8,
+  "competitions": ["PL", "CL", "PD", "SA", "BL1", "FL1", "WC", "EC"]
+}
