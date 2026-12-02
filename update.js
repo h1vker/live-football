@@ -1,20 +1,128 @@
 const fs = require("fs");
 const links = JSON.parse(fs.readFileSync("links.json", "utf8"));
+const cfg = fs.existsSync("notify.json")
+  ? JSON.parse(fs.readFileSync("notify.json", "utf8"))
+  : { enabled: false, competitions: [] };
+
+const PAGE = "https://h1vker.github.io/live-football/";
+const LIVE = ["IN_PLAY", "PAUSED", "LIVE"];
+const UPCOMING = ["TIMED", "SCHEDULED"];
+
+let state = { reminded: [], live: [], day: "", count: 0 };
+try {
+  state = { ...state, ...JSON.parse(fs.readFileSync("notified.json", "utf8")) };
+} catch {}
 
 const esc = (s) =>
   String(s ?? "").replace(/[&<>"']/g, (c) => ({
     "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;",
   }[c]));
 
+const names = (m) => ({
+  home: m.homeTeam.shortName || m.homeTeam.name,
+  away: m.awayTeam.shortName || m.awayTeam.name,
+});
+const ytLink = (h, a) =>
+  "https://www.youtube.com/results?search_query=" + encodeURIComponent(h + " vs " + a + " live");
+const tamashaLink = (h, a) =>
+  "https://www.google.com/search?q=" + encodeURIComponent(h + " vs " + a + " live Tamasha app");
+const kick = (m) =>
+  new Date(m.utcDate).toLocaleTimeString("en-GB", {
+    timeZone: "Asia/Karachi", hour: "2-digit", minute: "2-digit", hour12: true,
+  }) + " PKT";
+
+async function notify(matches) {
+  if (!cfg.enabled || !process.env.WA_DISPATCH_TOKEN) {
+    console.log("Notify skipped (disabled or no token).");
+    return;
+  }
+  const now = Date.now();
+  const allowed = (m) => (cfg.competitions || []).includes(m.competition.code);
+
+  const liveNew = matches.filter(
+    (m) =>
+      LIVE.includes(m.status) &&
+      allowed(m) &&
+      !state.live.includes(m.id) &&
+      new Date(m.utcDate).getTime() >= now - 25 * 60000
+  );
+  const soonNew = matches.filter((m) => {
+    const t = new Date(m.utcDate).getTime();
+    return (
+      UPCOMING.includes(m.status) &&
+      allowed(m) &&
+      !state.reminded.includes(m.id) &&
+      t > now &&
+      t - now <= 35 * 60000
+    );
+  });
+  console.log("Notify check: live", liveNew.length, "soon", soonNew.length);
+  if (!liveNew.length && !soonNew.length) return;
+
+  const today = new Date().toLocaleDateString("en-CA", { timeZone: "Asia/Karachi" });
+  if (state.day !== today) {
+    state.day = today;
+    state.count = 0;
+  }
+  if (state.count >= (cfg.maxPerDay || 8)) {
+    console.log("Daily message limit reached.");
+    return;
+  }
+
+  const lines = [];
+  if (liveNew.length) {
+    lines.push("🔴 LIVE NOW", "");
+    liveNew.slice(0, 4).forEach((m) => {
+      const n = names(m);
+      lines.push(`⚽ ${n.home} vs ${n.away} (${m.competition.name})`);
+      if (links[m.competition.code]) lines.push(`🔗 Official: ${links[m.competition.code]}`);
+      lines.push(`▶ YouTube: ${ytLink(n.home, n.away)}`);
+      lines.push(`📺 Tamasha: ${tamashaLink(n.home, n.away)}`, "");
+    });
+    if (liveNew.length > 4) lines.push(`+${liveNew.length - 4} more matches live`, "");
+  }
+  if (soonNew.length) {
+    lines.push("⏰ STARTING SOON", "");
+    soonNew.slice(0, 4).forEach((m) => {
+      const n = names(m);
+      lines.push(`⚽ ${n.home} vs ${n.away} at ${kick(m)} (${m.competition.name})`);
+    });
+    if (soonNew.length > 4) lines.push(`+${soonNew.length - 4} more matches soon`);
+    lines.push("");
+  }
+  lines.push("All matches: " + PAGE);
+  const message = lines.join("\n");
+
+  const res = await fetch(
+    "https://api.github.com/repos/h1vker/wa-sender/actions/workflows/wa.yml/dispatches",
+    {
+      method: "POST",
+      headers: {
+        Authorization: "Bearer " + process.env.WA_DISPATCH_TOKEN,
+        Accept: "application/vnd.github+json",
+        "X-GitHub-Api-Version": "2022-11-28",
+        "Content-Type": "application/json",
+      },
+      body: JSON.stringify({ ref: "main", inputs: { mode: "send", message } }),
+    }
+  );
+  if (res.status === 204) {
+    console.log("Sender triggered.");
+    liveNew.forEach((m) => state.live.push(m.id));
+    soonNew.forEach((m) => state.reminded.push(m.id));
+    state.count += 1;
+    state.live = state.live.slice(-300);
+    state.reminded = state.reminded.slice(-300);
+  } else {
+    console.error("Trigger failed:", res.status, await res.text());
+  }
+}
+
 function card(m, isLive) {
-  const home = m.homeTeam.shortName || m.homeTeam.name;
-  const away = m.awayTeam.shortName || m.awayTeam.name;
-  const q = encodeURIComponent(home + " vs " + away + " live");
+  const n = names(m);
   const official = links[m.competition.code];
-  const yt = "https://www.youtube.com/results?search_query=" + q;
-  const tamasha =
-    "https://www.google.com/search?q=" +
-    encodeURIComponent(home + " vs " + away + " live Tamasha app");
+  const yt = ytLink(n.home, n.away);
+  const tamasha = tamashaLink(n.home, n.away);
   const hs = m.score?.fullTime?.home ?? 0;
   const as = m.score?.fullTime?.away ?? 0;
   const middle = isLive
@@ -25,7 +133,7 @@ function card(m, isLive) {
     : "";
   return `<div class="card">
   <div class="comp">${esc(m.competition.name)}${isLive ? ' <span class="live">LIVE</span>' : ""}</div>
-  <div class="teams"><span>${esc(home)}</span>${middle}<span>${esc(away)}</span></div>
+  <div class="teams"><span>${esc(n.home)}</span>${middle}<span>${esc(n.away)}</span></div>
   <div class="btns">
     ${officialBtn}
     <a class="btn free" href="${esc(tamasha)}" target="_blank" rel="noopener">Free: Tamasha</a>
@@ -44,9 +152,17 @@ async function main() {
   }
   const data = await res.json();
   const matches = data.matches || [];
-  const live = matches.filter((m) => ["IN_PLAY", "PAUSED", "LIVE"].includes(m.status));
+
+  try {
+    await notify(matches);
+  } catch (e) {
+    console.error("Notify error:", e?.message || e);
+  }
+  fs.writeFileSync("notified.json", JSON.stringify(state));
+
+  const live = matches.filter((m) => LIVE.includes(m.status));
   const soon = matches
-    .filter((m) => ["TIMED", "SCHEDULED"].includes(m.status))
+    .filter((m) => UPCOMING.includes(m.status))
     .sort((a, b) => new Date(a.utcDate) - new Date(b.utcDate));
 
   const html = `<!DOCTYPE html>
