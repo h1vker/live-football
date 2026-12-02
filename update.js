@@ -19,11 +19,11 @@ function card(m, isLive) {
     ? `<b class="score">${hs} - ${as}</b>`
     : `<time data-utc="${esc(m.utcDate)}"></time>`;
   const btn = isLive ? "Watch now" : "Watch link";
-  return `<div class="card">
+  return `<a class="card" href="${esc(url)}" target="_blank" rel="noopener">
   <div class="comp">${esc(m.competition.name)}${isLive ? ' <span class="live">LIVE</span>' : ""}</div>
   <div class="teams"><span>${esc(home)}</span>${middle}<span>${esc(away)}</span></div>
-  <a href="${esc(url)}" target="_blank" rel="noopener">${btn}</a>
-</div>`;
+  <div class="btn">${btn}</div>
+</a>`;
 }
 
 async function main() {
@@ -49,22 +49,23 @@ async function main() {
 <style>
 body{margin:0;padding:16px;font-family:system-ui,sans-serif;background:#0f1115;color:#eee;max-width:600px;margin:auto}
 h1{font-size:22px} h2{font-size:16px;color:#9aa4b2;margin-top:24px}
-.card{background:#1a1d24;border-radius:12px;padding:14px;margin:10px 0}
+.card{display:block;color:inherit;text-decoration:none;background:#1a1d24;border-radius:12px;padding:14px;margin:10px 0}
 .comp{font-size:12px;color:#9aa4b2;margin-bottom:8px}
 .teams{display:flex;justify-content:space-between;align-items:center;gap:8px;font-size:16px}
+.teams time{font-size:13px;color:#9aa4b2;text-align:center}
 .score{font-size:20px}
 .live{background:#e11d48;color:#fff;border-radius:4px;padding:1px 6px;font-size:11px;margin-left:6px}
-a{display:block;text-align:center;background:#16a34a;color:#fff;text-decoration:none;padding:10px;border-radius:8px;margin-top:12px;font-weight:600}
+.btn{text-align:center;background:#16a34a;color:#fff;padding:10px;border-radius:8px;margin-top:12px;font-weight:600}
 .none{color:#9aa4b2}
 </style></head><body>
 <h1>⚽ Live Football</h1>
 <h2>Playing now</h2>
 ${live.length ? live.map((m) => card(m, true)).join("\n") : '<p class="none">No live matches right now.</p>'}
-<h2>Coming up today</h2>
+<h2>Coming up (Pakistan time)</h2>
 ${soon.length ? soon.map((m) => card(m, false)).join("\n") : '<p class="none">Nothing else scheduled.</p>'}
 <script>
 document.querySelectorAll("time[data-utc]").forEach(function(t){
-  t.textContent = new Date(t.dataset.utc).toLocaleTimeString([], {hour:"2-digit",minute:"2-digit"});
+  t.textContent = new Date(t.dataset.utc).toLocaleString("en-GB", {timeZone:"Asia/Karachi", weekday:"short", hour:"2-digit", minute:"2-digit", hour12:true}) + " PKT";
 });
 </script>
 </body></html>`;
