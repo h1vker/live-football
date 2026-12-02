@@ -1,0 +1,76 @@
+<!DOCTYPE html>
+<html><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta http-equiv="refresh" content="120">
+<title>Live Football</title>
+<style>
+body{margin:0;padding:16px;font-family:system-ui,sans-serif;background:#0f1115;color:#eee;max-width:600px;margin:auto}
+h1{font-size:22px} h2{font-size:16px;color:#9aa4b2;margin-top:24px}
+.card{background:#1a1d24;border-radius:12px;padding:14px;margin:10px 0}
+.comp{font-size:12px;color:#9aa4b2;margin-bottom:8px}
+.teams{display:flex;justify-content:space-between;align-items:center;gap:8px;font-size:16px}
+.score{font-size:20px}
+.live{background:#e11d48;color:#fff;border-radius:4px;padding:1px 6px;font-size:11px;margin-left:6px}
+a{display:block;text-align:center;background:#16a34a;color:#fff;text-decoration:none;padding:10px;border-radius:8px;margin-top:12px;font-weight:600}
+.none{color:#9aa4b2}
+</style></head><body>
+<h1>⚽ Live Football</h1>
+<h2>Playing now</h2>
+<p class="none">No live matches right now.</p>
+<h2>Coming up today</h2>
+<div class="card">
+  <div class="comp">Primera Division</div>
+  <div class="teams"><span>Real Sociedad</span><time data-utc="2026-12-02T18:00:00Z"></time><span>Real Madrid</span></div>
+  <a href="https://www.google.com/search?q=where%20to%20watch%20Primera%20Division%20live" target="_blank" rel="noopener">Watch link</a>
+</div>
+<div class="card">
+  <div class="comp">Premier League</div>
+  <div class="teams"><span>Chelsea</span><time data-utc="2026-12-02T19:30:00Z"></time><span>Crystal Palace</span></div>
+  <a href="https://www.google.com/search?q=where%20to%20watch%20Premier%20League%20live" target="_blank" rel="noopener">Watch link</a>
+</div>
+<div class="card">
+  <div class="comp">Premier League</div>
+  <div class="teams"><span>Liverpool</span><time data-utc="2026-12-02T19:30:00Z"></time><span>Sunderland</span></div>
+  <a href="https://www.google.com/search?q=where%20to%20watch%20Premier%20League%20live" target="_blank" rel="noopener">Watch link</a>
+</div>
+<div class="card">
+  <div class="comp">Premier League</div>
+  <div class="teams"><span>Man City</span><time data-utc="2026-12-02T19:30:00Z"></time><span>Leeds United</span></div>
+  <a href="https://www.google.com/search?q=where%20to%20watch%20Premier%20League%20live" target="_blank" rel="noopener">Watch link</a>
+</div>
+<div class="card">
+  <div class="comp">Premier League</div>
+  <div class="teams"><span>Hull City</span><time data-utc="2026-12-02T19:30:00Z"></time><span>Nottingham</span></div>
+  <a href="https://www.google.com/search?q=where%20to%20watch%20Premier%20League%20live" target="_blank" rel="noopener">Watch link</a>
+</div>
+<div class="card">
+  <div class="comp">Premier League</div>
+  <div class="teams"><span>Brentford</span><time data-utc="2026-12-02T20:15:00Z"></time><span>Arsenal</span></div>
+  <a href="https://www.google.com/search?q=where%20to%20watch%20Premier%20League%20live" target="_blank" rel="noopener">Watch link</a>
+</div>
+<div class="card">
+  <div class="comp">Premier League</div>
+  <div class="teams"><span>Newcastle</span><time data-utc="2026-12-02T20:15:00Z"></time><span>Man United</span></div>
+  <a href="https://www.google.com/search?q=where%20to%20watch%20Premier%20League%20live" target="_blank" rel="noopener">Watch link</a>
+</div>
+<div class="card">
+  <div class="comp">Premier League</div>
+  <div class="teams"><span>Bournemouth</span><time data-utc="2026-12-02T20:15:00Z"></time><span>Brighton Hove</span></div>
+  <a href="https://www.google.com/search?q=where%20to%20watch%20Premier%20League%20live" target="_blank" rel="noopener">Watch link</a>
+</div>
+<div class="card">
+  <div class="comp">Premier League</div>
+  <div class="teams"><span>Aston Villa</span><time data-utc="2026-12-02T20:15:00Z"></time><span>Everton</span></div>
+  <a href="https://www.google.com/search?q=where%20to%20watch%20Premier%20League%20live" target="_blank" rel="noopener">Watch link</a>
+</div>
+<div class="card">
+  <div class="comp">Primera Division</div>
+  <div class="teams"><span>Barça</span><time data-utc="2026-12-02T20:30:00Z"></time><span>Atleti</span></div>
+  <a href="https://www.google.com/search?q=where%20to%20watch%20Primera%20Division%20live" target="_blank" rel="noopener">Watch link</a>
+</div>
+<script>
+document.querySelectorAll("time[data-utc]").forEach(function(t){
+  t.textContent = new Date(t.dataset.utc).toLocaleTimeString([], {hour:"2-digit",minute:"2-digit"});
+});
+</script>
+</body></html>
