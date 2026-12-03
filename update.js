@@ -7,6 +7,7 @@ const cfg = fs.existsSync("notify.json")
 const PAGE = "https://h1vker.github.io/live-football/";
 const LIVE = ["IN_PLAY", "PAUSED", "LIVE"];
 const UPCOMING = ["TIMED", "SCHEDULED"];
+const LINE = "━━━━━━━━━━━━━━━━━━";
 
 let state = { reminded: [], live: [], day: "", count: 0 };
 try {
@@ -70,27 +71,37 @@ async function notify(matches) {
   }
 
   const lines = [];
+
   if (liveNew.length) {
-    lines.push("🔴 LIVE NOW", "");
+    lines.push("🔴 *LIVE NOW*", LINE, "");
     liveNew.slice(0, 4).forEach((m) => {
       const n = names(m);
-      lines.push(`⚽ ${n.home} vs ${n.away} (${m.competition.name})`);
+      lines.push(`⚽ *${n.home} vs ${n.away}*`);
+      lines.push(`🏆 ${m.competition.name}`, "");
+      lines.push("*Watch here:*");
       if (links[m.competition.code]) lines.push(`🔗 Official: ${links[m.competition.code]}`);
-      lines.push(`▶ YouTube: ${ytLink(n.home, n.away)}`);
-      lines.push(`📺 Tamasha: ${tamashaLink(n.home, n.away)}`, "");
+      lines.push(`▶️ YouTube: ${ytLink(n.home, n.away)}`);
+      lines.push(`📺 Tamasha: ${tamashaLink(n.home, n.away)}`);
+      lines.push("", LINE, "");
     });
-    if (liveNew.length > 4) lines.push(`+${liveNew.length - 4} more matches live`, "");
+    if (liveNew.length > 4) lines.push(`_+${liveNew.length - 4} more matches are live_`, "");
   }
+
   if (soonNew.length) {
-    lines.push("⏰ STARTING SOON", "");
+    lines.push("⏰ *STARTING SOON*", LINE, "");
     soonNew.slice(0, 4).forEach((m) => {
       const n = names(m);
-      lines.push(`⚽ ${n.home} vs ${n.away} at ${kick(m)} (${m.competition.name})`);
+      const mins = Math.max(1, Math.round((new Date(m.utcDate).getTime() - now) / 60000));
+      lines.push(`⚽ *${n.home} vs ${n.away}*`);
+      lines.push(`🏆 ${m.competition.name}`);
+      lines.push(`🕘 Kickoff: ${kick(m)} (in ${mins} min)`, "");
     });
-    if (soonNew.length > 4) lines.push(`+${soonNew.length - 4} more matches soon`);
-    lines.push("");
+    if (soonNew.length > 4) lines.push(`_+${soonNew.length - 4} more matches soon_`, "");
+    lines.push(LINE, "");
   }
-  lines.push("All matches: " + PAGE);
+
+  lines.push("📋 *All matches and links:*");
+  lines.push(PAGE);
   const message = lines.join("\n");
 
   const res = await fetch(
@@ -162,8 +173,16 @@ async function main() {
 
   const live = matches.filter((m) => LIVE.includes(m.status));
   const soon = matches
-    .filter((m) => UPCOMING.includes(m.status))
+    .filter(
+      (m) =>
+        UPCOMING.includes(m.status) &&
+        new Date(m.utcDate).getTime() > Date.now() - 10 * 60000
+    )
     .sort((a, b) => new Date(a.utcDate) - new Date(b.utcDate));
+
+  const updated = new Date().toLocaleTimeString("en-GB", {
+    timeZone: "Asia/Karachi", hour: "2-digit", minute: "2-digit", hour12: true,
+  });
 
   const html = `<!DOCTYPE html>
 <html><head><meta charset="utf-8">
@@ -189,18 +208,4 @@ h1{font-size:22px} h2{font-size:16px;color:#9aa4b2;margin-top:24px}
 <h1>⚽ Live Football</h1>
 <h2>Playing now</h2>
 ${live.length ? live.map((m) => card(m, true)).join("\n") : '<p class="none">No live matches right now.</p>'}
-<h2>Coming up (Pakistan time)</h2>
-${soon.length ? soon.map((m) => card(m, false)).join("\n") : '<p class="none">Nothing else scheduled.</p>'}
-<p class="note">Free buttons open a search. Availability depends on the match.</p>
-<script>
-document.querySelectorAll("time[data-utc]").forEach(function(t){
-  t.textContent = new Date(t.dataset.utc).toLocaleString("en-GB", {timeZone:"Asia/Karachi", weekday:"short", hour:"2-digit", minute:"2-digit", hour12:true}) + " PKT";
-});
-</script>
-</body></html>`;
-
-  fs.writeFileSync("index.html", html);
-  console.log("Live:", live.length, "Upcoming:", soon.length);
-}
-
-main();
+<h2>Coming up (Pakistan
