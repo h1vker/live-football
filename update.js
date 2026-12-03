@@ -13,7 +13,9 @@ const LINE = "━━━━━━━━━━━━━━━━━━";
 const MIN = 60000;
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
 
-let state = { reminded: [], live: [], day: "", count: 0 };
+let state = {
+  reminded: [], live: [], highlights: [], seeded: false, day: "", count: 0, hcount: 0,
+};
 try {
   state = { ...state, ...JSON.parse(fs.readFileSync("notified.json", "utf8")) };
 } catch {}
@@ -66,6 +68,28 @@ function buildSoon(list, now) {
   return out.join("\n");
 }
 
+function buildHighlights(m) {
+  const n = names(m);
+  const hs = m.score?.fullTime?.home ?? 0;
+  const as = m.score?.fullTime?.away ?? 0;
+  const q = n.home + " vs " + n.away + " highlights " + m.competition.name;
+  return [
+    "🏁 *FULL TIME*",
+    LINE,
+    "",
+    `⚽ *${n.home} ${hs} - ${as} ${n.away}*`,
+    `🏆 ${m.competition.name}`,
+    "",
+    "🎬 *Missed it? Watch the highlights:*",
+    "▶️ YouTube: https://www.youtube.com/results?search_query=" + encodeURIComponent(q),
+    "",
+    LINE,
+    "",
+    "📋 *All matches:*",
+    PAGE,
+  ].join("\n");
+}
+
 async function dispatch(message) {
   const res = await fetch(
     "https://api.github.com/repos/h1vker/wa-sender/actions/workflows/wa.yml/dispatches",
@@ -88,22 +112,39 @@ async function dispatch(message) {
   return false;
 }
 
-function underCap() {
+function rollDay() {
   const today = new Date().toLocaleDateString("en-CA", { timeZone: "Asia/Karachi" });
   if (state.day !== today) {
     state.day = today;
     state.count = 0;
+    state.hcount = 0;
   }
-  return state.count < (cfg.maxPerDay || 8);
 }
+const underCap = () => {
+  rollDay();
+  return state.count < (cfg.maxPerDay || 8);
+};
+const underHCap = () => {
+  rollDay();
+  return state.hcount < (cfg.maxHighlightsPerDay || 4);
+};
 
 async function notify(matches) {
   if (!cfg.enabled || !process.env.WA_DISPATCH_TOKEN) {
     console.log("Notify skipped (disabled or no token).");
     return;
   }
-  const allowed = (m) =>
-    (cfg.competitions || []).includes(m.competition.code) && !DEAD.includes(m.status);
+  const inList = (m) => (cfg.competitions || []).includes(m.competition.code);
+  const allowed = (m) => inList(m) && !DEAD.includes(m.status);
+  let sent = 0;
+
+  if (!state.seeded) {
+    matches
+      .filter((m) => m.status === "FINISHED")
+      .forEach((m) => state.highlights.push(m.id));
+    state.seeded = true;
+    console.log("First run: finished matches marked, no old highlights sent.");
+  }
 
   let now = Date.now();
   const soon = matches.filter(
@@ -117,6 +158,7 @@ async function notify(matches) {
     if (await dispatch(buildSoon(soon, now))) {
       soon.forEach((m) => state.reminded.push(m.id));
       state.count += 1;
+      sent += 1;
     }
   }
 
@@ -129,25 +171,51 @@ async function notify(matches) {
       now - kickoff(m) <= 15 * MIN
   );
   console.log("Notify check: reminders", soon.length, "kickoffs", pending.length);
-  if (!pending.length) return;
 
-  const first = Math.min(...pending.map(kickoff));
-  const group = pending.filter((m) => kickoff(m) <= first + 3 * MIN);
-  const wait = first - 40000 - Date.now();
-  if (wait > 0) {
-    console.log("Waiting", Math.round(wait / 1000), "seconds for kickoff");
-    await sleep(wait);
+  if (pending.length) {
+    const first = Math.min(...pending.map(kickoff));
+    const group = pending.filter((m) => kickoff(m) <= first + 3 * MIN);
+    const wait = first - 40000 - Date.now();
+    if (wait > 0) {
+      console.log("Waiting", Math.round(wait / 1000), "seconds for kickoff");
+      await sleep(wait);
+    }
+    if (underCap()) {
+      if (await dispatch(buildLive(group))) {
+        group.forEach((m) => state.live.push(m.id));
+        state.count += 1;
+        sent += 1;
+      }
+    } else {
+      console.log("Daily message limit reached.");
+    }
   }
-  if (!underCap()) {
-    console.log("Daily message limit reached.");
-    return;
+
+  if (sent === 0 && underHCap()) {
+    now = Date.now();
+    const due = matches
+      .filter(
+        (m) =>
+          inList(m) &&
+          m.status === "FINISHED" &&
+          !state.highlights.includes(m.id) &&
+          now - kickoff(m) >= 180 * MIN &&
+          now - kickoff(m) <= 20 * 60 * MIN
+      )
+      .sort((a, b) => kickoff(a) - kickoff(b));
+    console.log("Highlights due:", due.length);
+    if (due.length) {
+      const m = due[0];
+      if (await dispatch(buildHighlights(m))) {
+        state.highlights.push(m.id);
+        state.hcount += 1;
+      }
+    }
   }
-  if (await dispatch(buildLive(group))) {
-    group.forEach((m) => state.live.push(m.id));
-    state.count += 1;
-  }
+
   state.live = state.live.slice(-300);
   state.reminded = state.reminded.slice(-300);
+  state.highlights = state.highlights.slice(-300);
 }
 
 function card(m, isLive) {
@@ -186,8 +254,12 @@ function publish() {
   }
 }
 
+const dayStr = (d) => new Date(Date.now() + d * 86400000).toISOString().slice(0, 10);
+
 async function main() {
-  const res = await fetch("https://api.football-data.org/v4/matches", {
+  const url =
+    "https://api.football-data.org/v4/matches?dateFrom=" + dayStr(-1) + "&dateTo=" + dayStr(1);
+  const res = await fetch(url, {
     headers: { "X-Auth-Token": process.env.FOOTBALL_TOKEN },
   });
   if (!res.ok) {
@@ -203,7 +275,8 @@ async function main() {
     .sort((a, b) => kickoff(a) - kickoff(b));
   const soon = matches
     .filter((m) => UPCOMING.includes(m.status) && kickoff(m) > now)
-    .sort((a, b) => kickoff(a) - kickoff(b));
+    .sort((a, b) => kickoff(a) - kickoff(b))
+    .slice(0, 12);
   const updated = new Date().toLocaleTimeString("en-GB", {
     timeZone: "Asia/Karachi", hour: "2-digit", minute: "2-digit", hour12: true,
   });
