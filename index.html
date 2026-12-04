@@ -21,17 +21,16 @@ h1{font-size:22px} h2{font-size:16px;color:#9aa4b2;margin-top:24px}
 </style></head><body>
 <h1>⚽ Live Football</h1>
 <h2>Playing now</h2>
-<p class="none">No live matches right now.</p>
-<h2>Coming up (Pakistan time)</h2>
 <div class="card">
-  <div class="comp">Eredivisie</div>
-  <div class="teams"><span>Telstar</span><time data-utc="2026-12-04T19:00:00Z"></time><span>Groningen</span></div>
+  <div class="comp">Eredivisie <span class="live">LIVE</span></div>
+  <div class="teams"><span>Telstar</span><b class="score">vs</b><span>Groningen</span></div>
   <div class="btns">
     
     <a class="btn free" href="https://www.google.com/search?q=Telstar%20vs%20Groningen%20live%20Tamasha%20app" target="_blank" rel="noopener">Free: Tamasha</a>
     <a class="btn free" href="https://www.youtube.com/results?search_query=Telstar%20vs%20Groningen%20live" target="_blank" rel="noopener">Free: YouTube</a>
   </div>
 </div>
+<h2>Coming up (Pakistan time)</h2>
 <div class="card">
   <div class="comp">Bundesliga</div>
   <div class="teams"><span>Bayern</span><time data-utc="2026-12-04T19:30:00Z"></time><span>SC Paderborn</span></div>
@@ -86,7 +85,7 @@ h1{font-size:22px} h2{font-size:16px;color:#9aa4b2;margin-top:24px}
     <a class="btn free" href="https://www.youtube.com/results?search_query=Sporting%20CP%20vs%20Mar%C3%ADtimo%20live" target="_blank" rel="noopener">Free: YouTube</a>
   </div>
 </div>
-<p class="note">Updated 11:55 pm PKT. Free buttons open a search. Availability depends on the match.</p>
+<p class="note">Updated 00:00 am PKT. Free buttons open a search. Availability depends on the match.</p>
 <script>
 document.querySelectorAll("time[data-utc]").forEach(function(t){
   t.textContent = new Date(t.dataset.utc).toLocaleString("en-GB", {timeZone:"Asia/Karachi", weekday:"short", hour:"2-digit", minute:"2-digit", hour12:true}) + " PKT";
